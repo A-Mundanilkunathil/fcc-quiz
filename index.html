@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a0a23">
+<title>JS Code Camp Trainer</title>
+<style>
+  :root {
+    --bg: #0a0a23; --card: #1b1b32; --card2: #2a2a40; --text: #f5f6f7;
+    --dim: #9fa2b4; --accent: #f1be32; --good: #3fbf6b; --bad: #eb5757;
+    --blue: #3b6fd4;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; min-height: 100vh; }
+  #app { max-width: 560px; margin: 0 auto; padding: 16px 16px 40px; }
+  h1 { font-size: 1.35rem; margin: 12px 0 4px; }
+  h2 { font-size: 1.05rem; margin: 18px 0 8px; color: var(--accent); }
+  .sub { color: var(--dim); font-size: .85rem; margin-bottom: 16px; }
+  .card { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+  button { font: inherit; border: 0; border-radius: 12px; padding: 14px 16px; cursor: pointer; color: var(--text); width: 100%; text-align: left; }
+  .btn-primary { background: var(--accent); color: #0a0a23; font-weight: 700; text-align: center; }
+  .btn-ghost { background: var(--card2); text-align: center; }
+  .btn-good { background: var(--good); color: #06220f; font-weight: 700; text-align: center; }
+  .btn-bad { background: var(--bad); color: #2b0808; font-weight: 700; text-align: center; }
+  .row { display: flex; gap: 10px; }
+  .row > button { flex: 1; }
+  .mode-btn { display: flex; justify-content: space-between; align-items: center; background: var(--card); margin-bottom: 10px; }
+  .mode-btn small { color: var(--dim); }
+  pre { background: #0d0d1f; border: 1px solid #33334d; border-radius: 10px; padding: 12px; overflow-x: auto; font-size: .82rem; line-height: 1.45; margin: 10px 0; white-space: pre-wrap; word-break: break-word; }
+  code, pre { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; }
+  .blank { color: var(--accent); font-weight: 700; }
+  .qnum { color: var(--dim); font-size: .78rem; letter-spacing: .04em; text-transform: uppercase; }
+  .qtitle { font-weight: 700; margin: 4px 0 8px; font-size: 1rem; }
+  .prompt { font-size: .95rem; margin-bottom: 4px; }
+  input[type=text] { width: 100%; font: inherit; font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 16px; padding: 13px 14px; border-radius: 12px; border: 2px solid #33334d; background: #0d0d1f; color: var(--text); margin: 8px 0; }
+  input[type=text]:focus { outline: none; border-color: var(--accent); }
+  .progress { height: 8px; background: var(--card2); border-radius: 99px; overflow: hidden; margin: 10px 0 16px; }
+  .progress > div { height: 100%; background: var(--accent); border-radius: 99px; transition: width .25s; }
+  .pill { display: inline-block; background: var(--card2); border-radius: 99px; padding: 4px 10px; font-size: .75rem; color: var(--dim); margin-right: 6px; }
+  .choice { background: var(--card2); margin-bottom: 8px; font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: .88rem; }
+  .choice.correct { background: var(--good); color: #06220f; font-weight: 700; }
+  .choice.wrong { background: var(--bad); color: #2b0808; font-weight: 700; }
+  .feedback { border-radius: 10px; padding: 10px 12px; margin: 8px 0; font-size: .9rem; }
+  .feedback.good { background: rgba(63,191,107,.15); color: var(--good); }
+  .feedback.bad { background: rgba(235,87,87,.15); color: var(--bad); }
+  .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .back { width: auto; background: none; color: var(--dim); padding: 8px 0; font-size: .9rem; }
+  .score-big { font-size: 3rem; font-weight: 800; text-align: center; margin: 18px 0 4px; }
+  .score-sub { text-align: center; color: var(--dim); margin-bottom: 18px; }
+  .misslist { font-size: .85rem; color: var(--dim); margin: 8px 0; }
+  .perfect { color: var(--good); text-align: center; font-size: 1.2rem; font-weight: 700; margin: 10px 0; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// ===== normalization for answer checking =====
+function norm(s) { return (s || '').toLowerCase().replace(/\s+/g, '').replace(/;+$/, ''); }
+
+// ===== QUESTION DATA =====
+// [num, title, prompt, snippetWithBlank, [acceptedAnswers], displayAnswer, fullSolution]
+const BASIC = [
+[1,"Comment Your JavaScript Code","Start a one-line comment.","___ This is a comment",["//"],"//","// Fake Comment\n/* Another Comment */"],
+[2,"Declare JavaScript Variables","Declare a variable myName using the classic keyword.","___ myName;",["var"],"var","var myName;"],
+[3,"Storing Values with the Assignment Operator","Write the line that stores 7 in a.","var a;\n___",["a=7"],"a = 7;","var a;\na = 7;"],
+[4,"Assigning the Value of One Variable to Another","Copy the value of a into b.","var a = 7;\nvar b;\n___",["b=a"],"b = a;","var a;\na = 7;\nvar b;\nb = a;"],
+[5,"Initializing Variables with the Assignment Operator","Declare a and set it to 9 in one line (use var).","___",["vara=9"],"var a = 9;","var a = 9;"],
+[6,"Declare String Variables","Complete: assign the string Alan (in quotes).","var myFirstName = ___;",["\"alan\"","'alan'"],"\"Alan\"","var myFirstName = \"Alan\";\nvar myLastName = \"Turing\";"],
+[7,"Understanding Uninitialized Variables","A declared but unassigned variable holds which value?","var a;\nconsole.log(a); // prints ___",["undefined"],"undefined","var a = 5;\nvar b = 10;\nvar c = \"I am a\";\na = a + 1;\nb = b + 5;\nc = c + \" String!\";"],
+[8,"Understanding Case Sensitivity in Variables","Is myVar the same variable as MyVar? (yes/no)","",["no"],"no — JavaScript is case-sensitive","var studlyCapVar;\nvar properCamelCase;\nvar titleCaseOver;\n\nstudlyCapVar = 10;\nproperCamelCase = \"A String\";\ntitleCaseOver = 9000;"],
+[9,"Explore Differences Between var and let","Which keyword throws an error if you declare the same name twice?","___ catName = \"Oliver\";",["let"],"let","let catName = \"Oliver\";\nlet catSound = \"Meow!\";"],
+[10,"Declare a Read-Only Variable with const","Declare FCC so it can never be reassigned.","___ FCC = \"freeCodeCamp\";",["const"],"const","const FCC = \"freeCodeCamp\";\nlet fact = \"is cool!\";\n\nfact = \"is awesome!\";\nconsole.log(FCC, fact);"],
+[11,"Add Two Numbers","Which operator makes sum equal 20?","const sum = 10 ___ 10;",["+"],"+","const sum = 10 + 10;"],
+[12,"Subtract One Number from Another","Which operator makes difference equal 12?","const difference = 45 ___ 33;",["-"],"-","const difference = 45 - 33;"],
+[13,"Multiply Two Numbers","Which operator makes product equal 80?","const product = 8 ___ 10;",["*"],"*","const product = 8 * 10;"],
+[14,"Divide One Number by Another","Which operator makes quotient equal 2?","const quotient = 66 ___ 33;",["/"],"/","const quotient = 66 / 33;"],
+[15,"Increment a Number","Shorthand that adds exactly 1 to myVar.","myVar___;",["++"],"++","let myVar = 87;\nmyVar++;"],
+[16,"Decrement a Number","Shorthand that subtracts exactly 1 from myVar.","myVar___;",["--"],"--","let myVar = 11;\nmyVar--;"],
+[17,"Create Decimal Numbers","Give myDecimal the value nine point nine.","const myDecimal = ___;",["9.9"],"9.9","const myDecimal = 9.9;"],
+[18,"Multiply Two Decimals","What is 2.0 * 2.5?","const product = 2.0 * 2.5; // ___",["5","5.0"],"5.0","const product = 2.0 * 2.5;"],
+[19,"Divide One Decimal by Another","What is 4.4 / 2.0?","const quotient = 4.4 / 2.0; // ___",["2.2"],"2.2","const quotient = 4.4 / 2.0;"],
+[20,"Finding a Remainder","Which operator gives the remainder of a division?","const remainder = 11 ___ 3; // equals 2",["%"],"%","const remainder = 11 % 3;"],
+[21,"Compound Assignment: Augmented Addition","Shorthand for a = a + 12.","a ___ 12;",["+="],"+=","let a = 3;\nlet b = 17;\nlet c = 12;\n\na += 12;\nb += 9;\nc += 7;"],
+[22,"Compound Assignment: Augmented Subtraction","Shorthand for a = a - 6.","a ___ 6;",["-="],"-=","let a = 11;\nlet b = 9;\nlet c = 3;\n\na -= 6;\nb -= 15;\nc -= 1;"],
+[23,"Compound Assignment: Augmented Multiplication","Shorthand for a = a * 5.","a ___ 5;",["*="],"*=","let a = 5;\nlet b = 12;\nlet c = 4.6;\n\na *= 5;\nb *= 3;\nc *= 10;"],
+[24,"Compound Assignment: Augmented Division","Shorthand for a = a / 12.","a ___ 12;",["/="],"/=","let a = 48;\nlet b = 108;\nlet c = 33;\n\na /= 12;\nb /= 4;\nc /= 11;"],
+[25,"Escaping Literal Quotes in Strings","Escape a double quote inside a double-quoted string.","\"I am a ___double quoted___ string\"",["\\\""],"\\\"","const myStr = \"I am a \\\"double quoted\\\" string inside \\\"double quotes\\\".\";"],
+[26,"Quoting Strings with Single Quotes","Which quote character avoids escaping when the text is full of \" marks?","",["'","singlequote","singlequotes"],"' (single quote)","const myStr = '<a href=\"http://www.example.com\" target=\"_blank\">Link</a>';"],
+[27,"Escape Sequences in Strings","The escape sequence for a newline.","\"FirstLine___SecondLine\"",["\\n"],"\\n","const myStr = \"FirstLine\\n\\t\\\\SecondLine\\nThirdLine\";"],
+[28,"Concatenating Strings with Plus Operator","Which operator joins two strings?","\"This is the start. \" ___ \"This is the end.\"",["+"],"+","const myStr = \"This is the start. \" + \"This is the end.\";"],
+[29,"Concatenating Strings with Plus Equals","Which operator appends onto an existing string variable?","myStr ___ \"This is the second sentence.\";",["+="],"+=","let myStr = \"This is the first sentence. \";\nmyStr += \"This is the second sentence.\";"],
+[30,"Constructing Strings with Variables","Fill in the variable so the sentence includes the name.","const myStr = \"My name is \" + ___ + \" and I am well!\";",["myname"],"myName","const myName = \"Bob\";\nconst myStr = \"My name is \" + myName + \" and I am well!\";"],
+[31,"Appending Variables to Strings","Append the variable someAdjective to myStr.","myStr += ___;",["someadjective"],"someAdjective","const someAdjective = \"neat\";\nlet myStr = \"Learning to code is \";\nmyStr += someAdjective;"],
+[32,"Find the Length of a String","Which property gives the number of characters?","lastNameLength = lastName.___;",["length"],"length","let lastNameLength = 0;\nconst lastName = \"Lovelace\";\nlastNameLength = lastName.length;"],
+[33,"Bracket Notation: First Character","Which index is the FIRST character?","firstLetter = lastName[___];",["0"],"0","let firstLetterOfLastName = \"\";\nconst lastName = \"Lovelace\";\nfirstLetterOfLastName = lastName[0];"],
+[34,"Understand String Immutability","Can myStr[0] = \"H\" change a string? (yes/no)","",["no"],"no — strings are immutable; assign a whole new string","let myStr = \"Jello World\";\nmyStr = \"Hello World\";"],
+[35,"Bracket Notation: Nth Character","Which index is the THIRD character?","thirdLetter = lastName[___];",["2"],"2","const lastName = \"Lovelace\";\nconst thirdLetterOfLastName = lastName[2];"],
+[36,"Bracket Notation: Last Character","Complete the index of the LAST character.","lastLetter = lastName[lastName.length - ___];",["1"],"1","const lastName = \"Lovelace\";\nconst lastLetterOfLastName = lastName[lastName.length - 1];"],
+[37,"Bracket Notation: Nth-to-Last Character","Complete the index of the SECOND-to-last character.","secondToLast = lastName[lastName.length - ___];",["2"],"2","const lastName = \"Lovelace\";\nconst secondToLastLetterOfLastName = lastName[lastName.length - 2];"],
+[38,"Word Blanks","Which operator builds the sentence out of words and spaces?","\"Once there was a \" ___ myNoun ___ \" which was very \" ...",["+"],"+","const myNoun = \"dog\";\nconst myAdjective = \"big\";\nconst myVerb = \"ran\";\nconst myAdverb = \"quickly\";\n\nlet wordBlanks = \"Once there was a \" + myNoun + \" which was very \" + myAdjective + \". \";\nwordBlanks += \"It \" + myVerb + \" \" + myAdverb + \" around the yard.\";"],
+[39,"Store Multiple Values with Arrays","Which brackets create an array?","const myArray = ___\"The Answer\", 42___;",["[]","[","[]"],"[ ]","const myArray = [\"The Answer\", 42];"],
+[40,"Nest One Array within Another","Write an array whose only element is the array 1,2,3.","const myArray = ___;",["[[1,2,3]]"],"[[1, 2, 3]]","const myArray = [[1, 2, 3]];"],
+[41,"Access Array Data with Indexes","Which index reads the FIRST element?","const myData = myArray[___];",["0"],"0","const myArray = [50, 60, 70];\nconst myData = myArray[0];"],
+[42,"Modify Array Data with Indexes","Which operator changes the stored value?","myArray[0] ___ 45;",["="],"=","const myArray = [18, 64, 99];\nmyArray[0] = 45;"],
+[43,"Access Multi-Dimensional Arrays","For [[1,2,3],[4,5,6],[7,8,9]] what is myArray[2][1]?","",["8"],"8","const myArray = [[1, 2, 3], [4, 5, 6], [7, 8, 9], [[10, 11, 12], 13, 14]];\nconst myData = myArray[2][1];"],
+[44,"Manipulate Arrays With push","Which method adds to the END of an array?","myArray.___([\"dog\", 3]);",["push"],"push","const myArray = [[\"John\", 23], [\"cat\", 2]];\nmyArray.push([\"dog\", 3]);"],
+[45,"Manipulate Arrays With pop","Which method removes AND returns the LAST element?","const removed = myArray.___();",["pop"],"pop","const myArray = [[\"John\", 23], [\"cat\", 2]];\nconst removedFromMyArray = myArray.pop();"],
+[46,"Manipulate Arrays With shift","Which method removes AND returns the FIRST element?","const removed = myArray.___();",["shift"],"shift","const myArray = [[\"John\", 23], [\"dog\", 3]];\nconst removedFromMyArray = myArray.shift();"],
+[47,"Manipulate Arrays With unshift","Which method adds to the FRONT of an array?","myArray.___([\"Paul\", 35]);",["unshift"],"unshift","const myArray = [[\"John\", 23], [\"dog\", 3]];\nmyArray.shift();\nmyArray.unshift([\"Paul\", 35]);"],
+[48,"Shopping List","In [\"Candy\", 10], which index holds the quantity?","",["1"],"1","const myList = [\n  [\"Candy\", 10],\n  [\"Potatoes\", 12],\n  [\"Eggs\", 12],\n  [\"Catfood\", 1],\n  [\"Toads\", 9]\n];"],
+[49,"Write Reusable JavaScript with Functions","Which keyword defines a function?","___ reusableFunction() {\n  console.log(\"Hi World\");\n}",["function"],"function","function reusableFunction() {\n  console.log(\"Hi World\");\n}\nreusableFunction();"],
+[50,"Passing Values to Functions with Arguments","functionWithArgs logs a + b. What does functionWithArgs(10, 5) print?","",["15"],"15","function functionWithArgs(a, b) {\n  console.log(a + b);\n}\nfunctionWithArgs(10, 5);"],
+[51,"Return a Value from a Function","Which keyword sends a value back to the caller?","function timesFive(num) {\n  ___ num * 5;\n}",["return"],"return","function timesFive(num) {\n  return num * 5;\n}\ntimesFive(10);"],
+[52,"Global Scope and Functions","Assigning to a name with no var/let/const makes it ____.","",["global"],"global","const myGlobal = 10;\n\nfunction fun1() {\n  oopsGlobal = 5;\n}\n\nfunction fun2() {\n  let output = \"\";\n  if (typeof myGlobal != \"undefined\") {\n    output += \"myGlobal: \" + myGlobal;\n  }\n  if (typeof oopsGlobal != \"undefined\") {\n    output += \" oopsGlobal: \" + oopsGlobal;\n  }\n  console.log(output);\n}"],
+[53,"Local Scope and Functions","Can you read a function's local variable from outside it? (yes/no)","",["no"],"no — it throws a ReferenceError","function myLocalScope() {\n  let myVar;\n  console.log('inside myLocalScope', myVar);\n}\nmyLocalScope();"],
+[54,"Global vs. Local Scope in Functions","When a local and global share a name, which wins inside the function?","",["local"],"local — it shadows the global","const outerWear = \"T-Shirt\";\nfunction myOutfit() {\n  const outerWear = \"sweater\";\n  return outerWear;\n}"],
+[55,"Undefined Value returned from a Function","A function with no return statement returns ____.","",["undefined"],"undefined","let sum = 0;\n\nfunction addThree() {\n  sum = sum + 3;\n}\n\nfunction addFive() {\n  sum = sum + 5;\n}\n\naddThree();\naddFive();"],
+[56,"Assignment with a Returned Value","processArg returns (num + 3) / 5. What is processArg(7)?","processed = processArg(7); // ___",["2"],"2","var processed = 0;\n\nfunction processArg(num) {\n  return (num + 3) / 5;\n}\n\nprocessed = processArg(7);"],
+[57,"Stand in Line","A queue: push to the back, then remove from the front with which method?","arr.push(item);\nreturn arr.___();",["shift"],"shift","let testArr = [1, 2, 3, 4, 5];\n\nfunction nextInLine(arr, item) {\n  arr.push(item);\n  return arr.shift();\n}"],
+[58,"Understanding Boolean Values","The two boolean values are true and ____.","",["false"],"false","function welcomeToBooleans() {\n  return true;\n}"],
+[59,"Use Conditional Logic with If Statements","Which keyword runs a block only when a condition is truthy?","___ (wasThatTrue) {\n  return \"Yes, that was true\";\n}",["if"],"if","function trueOrFalse(wasThatTrue) {\n  if (wasThatTrue) {\n    return \"Yes, that was true\";\n  }\n  return \"No, that was false\";\n}"],
+[60,"Comparison with the Equality Operator","Which operator compares AFTER converting types?","if (val ___ 12)",["=="],"==","function testEqual(val) {\n  if (val == 12) {\n    return \"Equal\";\n  }\n  return \"Not Equal\";\n}"],
+[61,"Comparison with the Strict Equality Operator","Which operator compares value AND type?","if (val ___ 7)",["==="],"===","function testStrict(val) {\n  if (val === 7) {\n    return \"Equal\";\n  }\n  return \"Not Equal\";\n}"],
+[62,"Practice comparing different values","Is 3 === '3' true or false?","",["false"],"false — different types","function compareEquality(a, b) {\n  if (a === b) {\n    return \"Equal\";\n  }\n  return \"Not Equal\";\n}"],
+[63,"Comparison with the Inequality Operator","The loose inequality operator.","if (val ___ 99)",["!="],"!=","function testNotEqual(val) {\n  if (val != 99) {\n    return \"Not Equal\";\n  }\n  return \"Equal\";\n}"],
+[64,"Comparison with the Strict Inequality Operator","The strict inequality operator.","if (val ___ 17)",["!=="],"!==","function testStrictNotEqual(val) {\n  if (val !== 17) {\n    return \"Not Equal\";\n  }\n  return \"Equal\";\n}"],
+[65,"Comparison with the Greater Than Operator","The greater-than operator.","if (val ___ 100) { return \"Over 100\"; }",[">"],">","function testGreaterThan(val) {\n  if (val > 100) {\n    return \"Over 100\";\n  }\n  if (val > 10) {\n    return \"Over 10\";\n  }\n  return \"10 or Under\";\n}"],
+[66,"Greater Than Or Equal To Operator","The greater-than-or-equal operator.","if (val ___ 20) { return \"20 or Over\"; }",[">="],">=","function testGreaterOrEqual(val) {\n  if (val >= 20) {\n    return \"20 or Over\";\n  }\n  if (val >= 10) {\n    return \"10 or Over\";\n  }\n  return \"Less than 10\";\n}"],
+[67,"Comparison with the Less Than Operator","The less-than operator.","if (val ___ 25) { return \"Under 25\"; }",["<"],"<","function testLessThan(val) {\n  if (val < 25) {\n    return \"Under 25\";\n  }\n  if (val < 55) {\n    return \"Under 55\";\n  }\n  return \"55 or Over\";\n}"],
+[68,"Less Than Or Equal To Operator","The less-than-or-equal operator.","if (val ___ 12)",["<="],"<=","function testLessOrEqual(val) {\n  if (val <= 12) {\n    return \"Smaller Than or Equal to 12\";\n  }\n  if (val <= 24) {\n    return \"Smaller Than or Equal to 24\";\n  }\n  return \"More Than 24\";\n}"],
+[69,"Comparisons with the Logical And Operator","Operator that requires BOTH sides to be true.","if (val >= 25 ___ val <= 50)",["&&"],"&&","function testLogicalAnd(val) {\n  if (val >= 25 && val <= 50) {\n    return \"Yes\";\n  }\n  return \"No\";\n}"],
+[70,"Comparisons with the Logical Or Operator","Operator that needs only ONE side to be true.","if (val < 10 ___ val > 20)",["||"],"||","function testLogicalOr(val) {\n  if (val < 10 || val > 20) {\n    return \"Outside\";\n  }\n  return \"Inside\";\n}"],
+[71,"Introducing Else Statements","Keyword that catches everything the if did not.","if (val > 5) {\n  ...\n} ___ {\n  ...\n}",["else"],"else","function testElse(val) {\n  let result = \"\";\n  if (val > 5) {\n    result = \"Bigger than 5\";\n  } else {\n    result = \"5 or Smaller\";\n  }\n  return result;\n}"],
+[72,"Introducing Else If Statements","Two keywords that chain another condition after an if.","} ___ (val < 5) {",["elseif"],"else if","function testElseIf(val) {\n  if (val > 10) {\n    return \"Greater than 10\";\n  } else if (val < 5) {\n    return \"Smaller than 5\";\n  } else {\n    return \"Between 5 and 10\";\n  }\n}"],
+[73,"Logical Order in If Else Statements","Should the NARROWER or broader condition come first?","",["narrower"],"narrower — or a broad first branch swallows the rest","function orderMyLogic(val) {\n  if (val < 5) {\n    return \"Less than 5\";\n  } else if (val < 10) {\n    return \"Less than 10\";\n  } else {\n    return \"Greater than or equal to 10\";\n  }\n}"],
+[74,"Chaining If Else Statements","<5 Tiny, <10 Small, <15 Medium, <20 Large, else Huge. What does testSize(11) return?","",["medium"],"Medium","function testSize(num) {\n  if (num < 5) {\n    return \"Tiny\";\n  } else if (num < 10) {\n    return \"Small\";\n  } else if (num < 15) {\n    return \"Medium\";\n  } else if (num < 20) {\n    return \"Large\";\n  } else {\n    return \"Huge\";\n  }\n}"],
+[75,"Golf Code","What string is returned when strokes === 1?","",["hole-in-one!","hole-in-one","holeinone"],"Hole-in-one!","function golfScore(par, strokes) {\n  if (strokes === 1) {\n    return \"Hole-in-one!\";\n  }\n  if (strokes <= par - 2) {\n    return \"Eagle\";\n  }\n  if (strokes === par - 1) {\n    return \"Birdie\";\n  }\n  if (strokes === par) {\n    return \"Par\";\n  }\n  if (strokes === par + 1) {\n    return \"Bogey\";\n  }\n  if (strokes === par + 2) {\n    return \"Double Bogey\";\n  }\n  return \"Go Home!\";\n}"],
+[76,"Selecting from Many Options with Switch","Keyword that tests one value against many cases.","___ (val) {\n  case 1:\n    ...\n}",["switch"],"switch","function caseInSwitch(val) {\n  let answer = \"\";\n  switch (val) {\n    case 1:\n      answer = \"alpha\";\n      break;\n    case 2:\n      answer = \"beta\";\n      break;\n    case 3:\n      answer = \"gamma\";\n      break;\n    case 4:\n      answer = \"delta\";\n  }\n  return answer;\n}"],
+[77,"Adding a Default Option in Switch","The case that runs when nothing else matches.","___:\n  answer = \"stuff\";",["default"],"default","function switchOfStuff(val) {\n  let answer = \"\";\n  switch (val) {\n    case \"a\":\n      answer = \"apple\";\n      break;\n    case \"b\":\n      answer = \"bird\";\n      break;\n    case \"c\":\n      answer = \"cat\";\n      break;\n    default:\n      answer = \"stuff\";\n  }\n  return answer;\n}"],
+[78,"Multiple Identical Options in Switch","Omit which statement so stacked cases share one result?","case 1:\ncase 2:\ncase 3:\n  answer = \"Low\";",["break"],"break","function sequentialSizes(val) {\n  let answer = \"\";\n  switch (val) {\n    case 1:\n    case 2:\n    case 3:\n      answer = \"Low\";\n      break;\n    case 4:\n    case 5:\n    case 6:\n      answer = \"Mid\";\n      break;\n    case 7:\n    case 8:\n    case 9:\n      answer = \"High\";\n  }\n  return answer;\n}"],
+[79,"Replacing If Else Chains with Switch","Statement that stops execution falling into the next case.","case \"bob\":\n  answer = \"Marley\";\n  ___;",["break"],"break;","function chainToSwitch(val) {\n  let answer = \"\";\n  switch (val) {\n    case \"bob\":\n      answer = \"Marley\";\n      break;\n    case 42:\n      answer = \"The Answer\";\n      break;\n    case 1:\n      answer = \"There is no #1\";\n      break;\n    case 99:\n      answer = \"Missed me by this much!\";\n      break;\n    case 7:\n      answer = \"Ate Nine\";\n  }\n  return answer;\n}"],
+[80,"Returning Boolean Values from Functions","A comparison already IS a boolean. Complete the one-liner.","function isLess(a, b) {\n  return a ___ b;\n}",["<"],"<","function isLess(a, b) {\n  return a < b;\n}"],
+[81,"Return Early Pattern for Functions","Return which value to exit immediately with nothing?","if (a < 0 || b < 0) {\n  return ___;\n}",["undefined"],"undefined","function abTest(a, b) {\n  if (a < 0 || b < 0) {\n    return undefined;\n  }\n  return Math.round(Math.pow(Math.sqrt(a) + Math.sqrt(b), 2));\n}"],
+[82,"Counting Cards","2-6 count +1, 10/J/Q/K/A count -1, 7-9 nothing. After cc(2) cc(3) cc(7) cc('K') cc('A'), what string returns?","",["0hold"],"0 Hold","let count = 0;\nfunction cc(card) {\n  switch (card) {\n    case 2:\n    case 3:\n    case 4:\n    case 5:\n    case 6:\n      count++;\n      break;\n    case 10:\n    case 'J':\n    case 'Q':\n    case 'K':\n    case 'A':\n      count--;\n  }\n  if (count > 0) {\n    return count + \" Bet\";\n  } else {\n    return count + \" Hold\";\n  }\n}"],
+[83,"Build JavaScript Objects","Which brackets wrap an object's key-value pairs?","const myDog = ___ \"name\": \"Camper\" ___;",["{}"],"{ }","const myDog = {\n  \"name\": \"Camper\",\n  \"legs\": 4,\n  \"tails\": 1,\n  \"friends\": [\"everything!\"]\n};"],
+[84,"Accessing Object Properties with Dot Notation","Which single character accesses a property by name?","const hatValue = testObj___hat;",["."],".","const testObj = {\n  hat: \"ballcap\",\n  shirt: \"jersey\",\n  shoes: \"cleats\"\n};\n\nconst hatValue = testObj.hat;\nconst shirtValue = testObj.shirt;"],
+[85,"Accessing Object Properties with Bracket Notation","Access the property an entree (note the space!).","const entreeValue = testObj___;",["[\"anentree\"]","['anentree']"],"[\"an entree\"]","const testObj = {\n  \"an entree\": \"hamburger\",\n  \"my side\": \"veggies\",\n  \"the drink\": \"water\"\n};\nconst entreeValue = testObj[\"an entree\"];\nconst drinkValue = testObj['the drink'];"],
+[86,"Accessing Object Properties with Variables","Inside brackets, should a variable key be in quotes? (yes/no)","const player = testObj[playerNumber];",["no"],"no — quotes would look up the literal name","const testObj = {\n  12: \"Namath\",\n  16: \"Montana\",\n  19: \"Unitas\"\n};\nconst playerNumber = 16;\nconst player = testObj[playerNumber];"],
+[87,"Updating Object Properties","Which operator overwrites an existing property?","myDog.name ___ \"Happy Coder\";",["="],"=","const myDog = {\n  \"name\": \"Coder\",\n  \"legs\": 4,\n  \"tails\": 1,\n  \"friends\": [\"freeCodeCamp Campers\"]\n};\nmyDog.name = \"Happy Coder\";"],
+[88,"Add New Properties to an Object","Is adding a new property the same syntax as updating one? (yes/no)","myDog.bark = \"Woof Woof\";",["yes"],"yes — assigning to a missing key creates it","const myDog = {\n  \"name\": \"Happy Coder\",\n  \"legs\": 4,\n  \"tails\": 1,\n  \"friends\": [\"freeCodeCamp Campers\"]\n};\nmyDog.bark = \"Woof Woof\";"],
+[89,"Delete Properties from an Object","Which keyword removes a property entirely?","___ myDog.tails;",["delete"],"delete","const myDog = {\n  \"name\": \"Happy Coder\",\n  \"legs\": 4,\n  \"tails\": 1,\n  \"friends\": [\"freeCodeCamp Campers\"],\n  \"bark\": \"woof\"\n};\ndelete myDog.tails;"],
+[90,"Using Objects for Lookups","Look up the value for the key stored in val.","result = lookup[___];",["val"],"val","function phoneticLookup(val) {\n  let result = \"\";\n  const lookup = {\n    alpha: \"Adams\",\n    bravo: \"Boston\",\n    charlie: \"Chicago\",\n    delta: \"Denver\",\n    echo: \"Easy\",\n    foxtrot: \"Frank\"\n  };\n  result = lookup[val];\n  return result;\n}"],
+[91,"Testing Objects for Properties","Which method checks if a key exists WITHOUT creating it?","if (obj.___(checkProp)) {",["hasownproperty"],"hasOwnProperty","function checkObj(obj, checkProp) {\n  if (obj.hasOwnProperty(checkProp)) {\n    return obj[checkProp];\n  } else {\n    return \"Not Found\";\n  }\n}"],
+[92,"Manipulating Complex Objects","The formats property should be an array of what type?","\"formats\": [\"CS\", \"8T\", \"LP\"]",["strings","string"],"strings","const myMusic = [\n  {\n    \"artist\": \"Billy Joel\",\n    \"title\": \"Piano Man\",\n    \"release_year\": 1973,\n    \"formats\": [\n      \"CS\",\n      \"8T\",\n      \"LP\"\n    ],\n    \"gold\": true\n  },\n  {\n    \"artist\": \"ABBA\",\n    \"title\": \"Ring Ring\",\n    \"release_year\": 1973,\n    \"formats\": [\n      \"CS\",\n      \"8T\",\n      \"LP\",\n      \"CD\"\n    ]\n  }\n];"],
+[93,"Accessing Nested Objects","Access the glove box property (it has a space).","myStorage.car.inside___",["[\"glovebox\"]","['glovebox']"],"[\"glove box\"]","const myStorage = {\n  \"car\": {\n    \"inside\": {\n      \"glove box\": \"maps\",\n      \"passenger seat\": \"crumbs\"\n    },\n    \"outside\": {\n      \"trunk\": \"jack\"\n    }\n  }\n};\n\nconst gloveBoxContents = myStorage.car.inside[\"glove box\"];"],
+[94,"Accessing Nested Arrays","myPlants[1].list is [\"fir\",\"pine\",\"birch\"]. Which index gives \"pine\"?","const secondTree = myPlants[1].list[___];",["1"],"1","const myPlants = [\n  {\n    type: \"flowers\",\n    list: [\"rose\", \"tulip\", \"dandelion\"]\n  },\n  {\n    type: \"trees\",\n    list: [\"fir\", \"pine\", \"birch\"]\n  }\n];\n\nconst secondTree = myPlants[1].list[1];"],
+[95,"Record Collection","When value is an empty string, what do you do to the property?","if (value === '') ___ records[id][prop];",["delete"],"delete","function updateRecords(records, id, prop, value) {\n  if (value === '') delete records[id][prop];\n  else if (prop === 'tracks') {\n    records[id][prop] = records[id][prop] || [];\n    records[id][prop].push(value);\n  } else {\n    records[id][prop] = value;\n  }\n  return records;\n}"],
+[96,"Iterate with While Loops","Keyword that loops as long as its condition stays true.","___ (i >= 0) {\n  myArray.push(i);\n  i--;\n}",["while"],"while","const myArray = [];\nlet i = 5;\nwhile (i >= 0) {\n  myArray.push(i);\n  i--;\n}"],
+[97,"Iterate with For Loops","The middle part of for (init; ___; update) is the ____.","for (let i = 1; i < 6; i++)",["condition"],"condition","const myArray = [];\nfor (let i = 1; i < 6; i++) {\n  myArray.push(i);\n}"],
+[98,"Iterate Odd Numbers With a For Loop","Step by how much to hit only odd numbers starting at 1?","for (let i = 1; i < 10; i += ___)",["2"],"2","const myArray = [];\nfor (let i = 1; i < 10; i += 2) {\n  myArray.push(i);\n}"],
+[99,"Count Backwards With a For Loop","Which operator steps the counter DOWN by 2?","for (let i = 9; i > 0; i ___ 2)",["-="],"-=","const myArray = [];\nfor (let i = 9; i > 0; i -= 2) {\n  myArray.push(i);\n}"],
+[100,"Iterate Through an Array with a For Loop","Loop until i is less than the array's ____.","for (let i = 0; i < myArr.___; i++)",["length"],"length","const myArr = [2, 3, 4, 5, 6];\nlet total = 0;\n\nfor (let i = 0; i < myArr.length; i++) {\n  total += myArr[i];\n}"],
+[101,"Nesting For Loops","multiplyAll multiplies every number. For [[1,2],[3,4]] it returns?","",["24"],"24","function multiplyAll(arr) {\n  let product = 1;\n  for (let i = 0; i < arr.length; i++) {\n    for (let j = 0; j < arr[i].length; j++) {\n      product *= arr[i][j];\n    }\n  }\n  return product;\n}"],
+[102,"Iterate with Do...While Loops","A do...while always runs the body at least how many times?","do {\n  myArray.push(i);\n  i++;\n} while (i < 5)",["1","once","one"],"once (1)","const myArray = [];\nlet i = 10;\ndo {\n  myArray.push(i);\n  i++;\n} while (i < 5)"],
+[103,"Replace Loops using Recursion","Complete the base case for summing 0 elements.","if (n <= 0) {\n  return ___;\n}",["0"],"0","function sum(arr, n) {\n  if (n <= 0) {\n    return 0;\n  } else {\n    return sum(arr, n - 1) + arr[n - 1];\n  }\n}"],
+[104,"Profile Lookup","What string returns when no contact matches the name?","",["nosuchcontact"],"No such contact","function lookUpProfile(name, prop) {\n  for (let i in contacts) {\n    if (contacts[i].firstName === name) {\n      return contacts[i][prop] || \"No such property\";\n    }\n  }\n  return \"No such contact\";\n}"],
+[105,"Generate Random Fractions","Can Math.random() ever return exactly 1? (yes/no)","",["no"],"no — 0 up to but never including 1","function randomFraction() {\n  return Math.random();\n}"],
+[106,"Generate Random Whole Numbers","Which Math method truncates to a whole number (0-9)?","Math.___(Math.random() * 10)",["floor"],"floor","function randomWholeNum() {\n  return Math.floor(Math.random() * 10);\n}"],
+[107,"Random Whole Numbers within a Range","What must you add so the max is reachable?","Math.floor(Math.random() * (myMax - myMin + ___)) + myMin",["1"],"1","function randomRange(myMin, myMax) {\n  return Math.floor(Math.random() * (myMax - myMin + 1)) + myMin;\n}"],
+[108,"Use the parseInt Function","What number does parseInt(\"56\") return?","",["56"],"56","function convertToInteger(str) {\n  return parseInt(str);\n}"],
+[109,"Use parseInt with a Radix","Which radix reads a binary string?","parseInt(str, ___)",["2"],"2","function convertToInteger(str) {\n  return parseInt(str, 2);\n}"],
+[110,"Use the Conditional (Ternary) Operator","Which character comes right after the condition in a ternary?","return a === b ___ \"Equal\" : \"Not Equal\";",["?"],"?","function checkEqual(a, b) {\n  return a === b ? \"Equal\" : \"Not Equal\";\n}"],
+[111,"Use Multiple Conditional (Ternary) Operators","checkSign chains positive/negative/zero. What does checkSign(0) return?","",["zero"],"zero","function checkSign(num) {\n  return (num > 0) ? 'positive' : (num < 0) ? 'negative' : 'zero';\n}"],
+[112,"Use Recursion to Create a Countdown","What array does countdown(3) return?","",["[3,2,1]"],"[3, 2, 1]","function countdown(n) {\n  return n < 1 ? [] : [n].concat(countdown(n - 1));\n}"],
+[113,"Use Recursion to Create a Range of Numbers","What does rangeOfNumbers(4, 4) return?","",["[4]"],"[4]","function rangeOfNumbers(startNum, endNum) {\n  if (endNum - startNum === 0) {\n    return [startNum];\n  } else {\n    const numbers = rangeOfNumbers(startNum, endNum - 1);\n    numbers.push(endNum);\n    return numbers;\n  }\n}"]
+];
+
+const ES6 = [
+[1,"Compare Scopes of var and let","let and const are scoped to the nearest ____.","if (true) {\n  let i = 'block scope';\n}",["block"],"block","function checkScope() {\n  let i = 'function scope';\n  if (true) {\n    let i = 'block scope';\n    console.log('Block scope i is: ', i);\n  }\n  console.log('Function scope i is: ', i);\n  return i;\n}"],
+[2,"Mutate an Array Declared with const","Can you change s[0] on a const array? (yes/no)","const s = [5, 7, 2];\ns[0] = 2; // allowed?",["yes"],"yes — const blocks reassignment, not mutation","const s = [5, 7, 2];\nfunction editInPlace() {\n  s[0] = 2;\n  s[1] = 5;\n  s[2] = 7;\n}\neditInPlace();"],
+[3,"Prevent Object Mutation","Which Object method makes an object read-only?","Object.___(MATH_CONSTANTS);",["freeze"],"freeze","function freezeObj() {\n  const MATH_CONSTANTS = {\n    PI: 3.14\n  };\n  Object.freeze(MATH_CONSTANTS);\n  try {\n    MATH_CONSTANTS.PI = 99;\n  } catch (ex) {\n    console.log(ex);\n  }\n  return MATH_CONSTANTS.PI;\n}\nconst PI = freezeObj();"],
+[4,"Use Arrow Functions","The arrow that replaces the function keyword.","const magic = () ___ new Date();",["=>"],"=>","const magic = () => new Date();"],
+[5,"Write Arrow Functions with Parameters","Complete: join arr2 onto arr1.","const myConcat = (arr1, arr2) => arr1.___(arr2);",["concat"],"concat","const myConcat = (arr1, arr2) => arr1.concat(arr2);\n\nconsole.log(myConcat([1, 2], [3, 4, 5]));"],
+[6,"Set Default Parameters","Which character gives value a default of 1?","const increment = (number, value ___ 1) => number + value;",["="],"=","const increment = (number, value = 1) => number + value;"],
+[7,"Use the Rest Parameter","The three characters that collect all arguments into an array.","const sum = (___args) => args.reduce((a, b) => a + b, 0);",["..."],"...","const sum = (...args) => {\n  return args.reduce((a, b) => a + b, 0);\n}"],
+[8,"Use the Spread Operator","The three characters that spread arr1's elements into a new array.","arr2 = [___arr1];",["..."],"...","const arr1 = ['JAN', 'FEB', 'MAR', 'APR', 'MAY'];\nlet arr2;\n\narr2 = [...arr1];\n\nconsole.log(arr2);"],
+[9,"Destructuring: Extract Values from Objects","Complete the destructure of both properties.","const { today, ___ } = HIGH_TEMPERATURES;",["tomorrow"],"tomorrow","const HIGH_TEMPERATURES = {\n  yesterday: 75,\n  today: 77,\n  tomorrow: 80\n};\n\nconst { today, tomorrow } = HIGH_TEMPERATURES;"],
+[10,"Destructuring: Assign to New Variable Names","Rename today to highToday while destructuring.","const { today: ___, tomorrow: highTomorrow } = HIGH_TEMPERATURES;",["hightoday"],"highToday","const HIGH_TEMPERATURES = {\n  yesterday: 75,\n  today: 77,\n  tomorrow: 80\n};\n\nconst { today: highToday, tomorrow: highTomorrow } = HIGH_TEMPERATURES;"],
+[11,"Destructuring: Nested Objects","Pull low out of today and name it lowToday.","const { today: { low: ___, high: highToday } } = LOCAL_FORECAST;",["lowtoday"],"lowToday","const LOCAL_FORECAST = {\n  yesterday: { low: 61, high: 75 },\n  today: { low: 64, high: 77 },\n  tomorrow: { low: 68, high: 80 }\n};\n\nconst { today: { low: lowToday, high: highToday } } = LOCAL_FORECAST;"],
+[12,"Destructuring: Assign from Arrays","Complete the one-line swap of a and b.","[a, b] = ___;",["[b,a]"],"[b, a]","let a = 8, b = 6;\n[a, b] = [b, a];"],
+[13,"Destructuring via rest elements","Skip two elements, collect the rest into shorterList.","const [, , ...___] = list;",["shorterlist"],"shorterList","function removeFirstTwo(list) {\n  const [, , ...shorterList] = list;\n  return shorterList;\n}\n\nconst source = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];\nconst sourceWithoutFirstTwo = removeFirstTwo(source);"],
+[14,"Destructuring: Object as Function Parameter","Destructure max and min right in the parameter list.","const half = (___) => (max + min) / 2.0;",["{max,min}"],"{ max, min }","const stats = {\n  max: 56.78,\n  standard_deviation: 4.34,\n  median: 34.54,\n  mode: 23.87,\n  min: -0.75,\n  average: 35.85\n};\n\nconst half = ({ max, min }) => (max + min) / 2.0;"],
+[15,"Create Strings using Template Literals","Which character wraps a template literal?","const str = ___Hello ${name}___;",["`","backtick"],"` (backtick)","const result = {\n  success: [\"max-length\", \"no-amd\", \"prefer-arrow-functions\"],\n  failure: [\"no-var\", \"var-on-top\", \"linebreak\"],\n  skipped: [\"no-extra-semi\", \"no-dup-keys\"]\n};\nfunction makeList(arr) {\n  const failureItems = arr.map(item => \`<li class=\"text-warning\">\${item}</li>\`);\n  return failureItems;\n}\n\nconst failuresList = makeList(result.failure);"],
+[16,"Object Property Shorthand","Shorthand for { name: name } when the variable is called name.","const createPerson = (name, age, gender) => ({ ___, age, gender });",["name"],"name","const createPerson = (name, age, gender) => ({ name, age, gender });"],
+[17,"Concise Declarative Functions","Does setGear(newGear) { ... } inside an object need the function keyword? (yes/no)","const bicycle = {\n  gear: 2,\n  setGear(newGear) {\n    this.gear = newGear;\n  }\n};",["no"],"no — ES6 method shorthand drops it","const bicycle = {\n  gear: 2,\n  setGear(newGear) {\n    this.gear = newGear;\n  }\n};\nbicycle.setGear(3);\nconsole.log(bicycle.gear);"],
+[18,"Use class Syntax","Keyword that defines a constructor-style blueprint.","___ Vegetable {\n  constructor(name) {\n    this.name = name;\n  }\n}",["class"],"class","class Vegetable {\n  constructor(name) {\n    this.name = name;\n  }\n}\n\nconst carrot = new Vegetable('carrot');\nconsole.log(carrot.name);"],
+[19,"Use getters and setters","Keyword for the READ accessor of temperature.","___ temperature() {\n  return (5 / 9) * (this.fahrenheit - 32);\n}",["get"],"get","class Thermostat {\n  constructor(fahrenheit) {\n    this.fahrenheit = fahrenheit;\n  }\n\n  get temperature() {\n    return (5 / 9) * (this.fahrenheit - 32);\n  }\n\n  set temperature(celsius) {\n    this.fahrenheit = (celsius * 9.0) / 5 + 32;\n  }\n}\n\nconst thermos = new Thermostat(76);\nlet temp = thermos.temperature;\nthermos.temperature = 26;\ntemp = thermos.temperature;"],
+[20,"Create a Module Script","Which type value lets a script use import/export?","<script type=\"___\" src=\"index.js\"><\/script>",["module"],"module","<html>\n  <body>\n    <script type=\"module\" src=\"index.js\"><\/script>\n  </body>\n</html>"],
+[21,"Use export to Share a Code Block","Keyword that shares functions with other files.","___ { uppercaseString, lowercaseString };",["export"],"export","const uppercaseString = (string) => {\n  return string.toUpperCase();\n}\n\nconst lowercaseString = (string) => {\n  return string.toLowerCase()\n}\n\nexport { uppercaseString, lowercaseString };"],
+[22,"Reuse JavaScript Code Using import","Keyword that pulls shared code into this file.","___ { uppercaseString } from './string_functions.js';",["import"],"import","import { uppercaseString, lowercaseString } from './string_functions.js';\n\nuppercaseString(\"hello\");\nlowercaseString(\"WORLD!\");"],
+[23,"Use * to Import Everything","Which character imports everything from a file?","import ___ as stringFunctions from './string_functions.js';",["*"],"*","import * as stringFunctions from './string_functions.js';\n\nstringFunctions.uppercaseString(\"heRe is a str\");\nstringFunctions.lowercaseString(\"HeRe IS anotheR sTRing\");"],
+[24,"Create an Export Fallback with export default","Complete the fallback export.","export ___ function subtract(x, y) {\n  return x - y;\n}",["default"],"default","export default function subtract(x, y) {\n  return x - y;\n}"],
+[25,"Import a Default Export","Do you need curly braces around a default import? (yes/no)","import subtract from \"./math_functions.js\";",["no"],"no — braces are only for named imports","import subtract from \"./math_functions.js\";\n\nsubtract(7, 4);"],
+[26,"Create a JavaScript Promise","Complete the constructor name.","const makeServerRequest = new ___((resolve, reject) => {\n\n});",["promise"],"Promise","const makeServerRequest = new Promise((resolve, reject) => {\n\n});"],
+[27,"Complete a Promise with resolve and reject","Which function do you call when the promise FAILS?","if (responseFromServer) {\n  resolve(\"We got the data\");\n} else {\n  ___(\"Data not received\");\n}",["reject"],"reject","const makeServerRequest = new Promise((resolve, reject) => {\n  let responseFromServer;\n\n  if (responseFromServer) {\n    resolve(\"We got the data\");\n  } else {\n    reject(\"Data not received\");\n  }\n});"],
+[28,"Handle a Fulfilled Promise with then","Which method runs after a promise resolves successfully?","makeServerRequest.___(result => {\n  console.log(result);\n});",["then"],"then","const makeServerRequest = new Promise((resolve, reject) => {\n  let responseFromServer = true;\n\n  if (responseFromServer) {\n    resolve(\"We got the data\");\n  } else {\n    reject(\"Data not received\");\n  }\n});\n\nmakeServerRequest.then(result => {\n  console.log(result);\n});"],
+[29,"Handle a Rejected Promise with catch","Which method handles a rejected promise?","makeServerRequest.___(error => {\n  console.log(error);\n});",["catch"],"catch","const makeServerRequest = new Promise((resolve, reject) => {\n  let responseFromServer = false;\n\n  if (responseFromServer) {\n    resolve(\"We got the data\");\n  } else {\n    reject(\"Data not received\");\n  }\n});\n\nmakeServerRequest.then(result => {\n  console.log(result);\n});\n\nmakeServerRequest.catch(error => {\n  console.log(error);\n});"]
+];
+
+const MODULES = {
+  basic: { name: "Basic JavaScript", qs: BASIC, color: "#f1be32" },
+  es6: { name: "ES6", qs: ES6, color: "#3b6fd4" }
+};
+
+// ===== state & persistence =====
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('fccq_' + k)) ?? d; } catch { return d; } },
+  set(k, v) { localStorage.setItem('fccq_' + k, JSON.stringify(v)); }
+};
+const app = document.getElementById('app');
+let S = {};
+
+function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function snippetHTML(sn) { return esc(sn).replace(/___/g, '<span class="blank">____</span>'); }
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+// ===== views =====
+function home() {
+  S = {};
+  let h = '<h1>⚡ JS Code Camp Trainer</h1><div class="sub">Basic JavaScript (113) + ES6 (29) — learn it all, then prove it in Test mode.</div>';
+  for (const key of ['basic', 'es6']) {
+    const m = MODULES[key];
+    const bestT = store.get(key + '_besttest', null);
+    h += `<h2>${m.name} <span class="pill">${m.qs.length} questions</span>${bestT !== null ? `<span class="pill">best test: ${bestT}/${m.qs.length}</span>` : ''}</h2>`;
+    h += `<button class="mode-btn" onclick="startLearn('${key}')"><span>📖 Learn <small>flashcards — repeat till you know them all</small></span><span>›</span></button>`;
+    h += `<button class="mode-btn" onclick="startQuiz('${key}')"><span>🎯 Quiz <small>multiple choice, instant feedback</small></span><span>›</span></button>`;
+    h += `<button class="mode-btn" onclick="startTest('${key}')"><span>🏆 Test <small>all ${m.qs.length} — go for a perfect score</small></span><span>›</span></button>`;
+  }
+  h += '<div class="sub" style="margin-top:20px">Progress is saved on this device.</div>';
+  app.innerHTML = h;
+  window.scrollTo(0, 0);
+}
+
+function topbar(label) {
+  return `<div class="topbar"><button class="back" onclick="confirmHome()">‹ Home</button><span class="pill">${label}</span></div>`;
+}
+function confirmHome() { home(); }
+
+// ---- LEARN: flashcards, unknown cards recycle ----
+function startLearn(mod) {
+  S = { mod, mode: 'learn', queue: shuffle(MODULES[mod].qs.map((_, i) => i)), known: new Set(), revealed: false };
+  learnCard();
+}
+function learnCard() {
+  const m = MODULES[S.mod];
+  if (S.queue.length === 0) {
+    app.innerHTML = topbar(m.name) + `<div class="card"><div class="perfect">🎉 All ${m.qs.length} learned!</div><div class="score-sub">You saw every card and marked it known.</div></div>
+      <button class="btn-primary" onclick="startTest('${S.mod}')">Take the Test</button>
+      <div style="height:10px"></div><button class="btn-ghost" onclick="home()">Home</button>`;
+    return;
+  }
+  const q = m.qs[S.queue[0]];
+  const remaining = S.queue.length;
+  let h = topbar(`${m.name} · Learn`);
+  h += `<div class="progress"><div style="width:${(S.known.size / m.qs.length) * 100}%"></div></div>`;
+  h += `<div class="sub">${S.known.size} known · ${remaining} to go</div>`;
+  h += `<div class="card"><div class="qnum">#${q[0]} of ${m.qs.length}</div><div class="qtitle">${esc(q[1])}</div><div class="prompt">${esc(q[2])}</div>`;
+  if (q[3]) h += `<pre>${snippetHTML(q[3])}</pre>`;
+  if (!S.revealed) {
+    h += `</div><button class="btn-primary" onclick="S.revealed=true;learnCard()">Show Answer</button>`;
+  } else {
+    h += `<div class="feedback good">Answer: <b>${esc(q[5])}</b></div><pre>${esc(q[6])}</pre></div>`;
+    h += `<div class="row"><button class="btn-bad" onclick="learnMark(false)">Again</button><button class="btn-good" onclick="learnMark(true)">Got it</button></div>`;
+  }
+  app.innerHTML = h;
+  window.scrollTo(0, 0);
+}
+function learnMark(knew) {
+  const idx = S.queue.shift();
+  if (knew) S.known.add(idx);
+  else S.queue.push(idx); // recycle to the back
+  S.revealed = false;
+  learnCard();
+}
+
+// ---- QUIZ: multiple choice ----
+function startQuiz(mod) {
+  S = { mod, mode: 'quiz', order: shuffle(MODULES[mod].qs.map((_, i) => i)), pos: 0, right: 0, answered: false };
+  quizCard();
+}
+function quizCard() {
+  const m = MODULES[S.mod];
+  if (S.pos >= S.order.length) {
+    app.innerHTML = topbar(m.name) + `<div class="score-big">${S.right}/${m.qs.length}</div><div class="score-sub">quiz complete</div>
+      <button class="btn-primary" onclick="startQuiz('${S.mod}')">Play Again</button>
+      <div style="height:10px"></div><button class="btn-ghost" onclick="home()">Home</button>`;
+    return;
+  }
+  const qi = S.order[S.pos];
+  const q = m.qs[qi];
+  // build choices: correct display + 3 distractor displays
+  const others = shuffle(m.qs.filter((_, i) => i !== qi).map(x => x[5]).filter((v, i, a) => a.indexOf(v) === i && norm(v) !== norm(q[5]))).slice(0, 3);
+  S.choices = shuffle([q[5], ...others]);
+  let h = topbar(`${m.name} · Quiz`);
+  h += `<div class="progress"><div style="width:${(S.pos / m.qs.length) * 100}%"></div></div>`;
+  h += `<div class="sub">${S.pos + 1} / ${m.qs.length} · ${S.right} correct</div>`;
+  h += `<div class="card"><div class="qnum">#${q[0]}</div><div class="qtitle">${esc(q[1])}</div><div class="prompt">${esc(q[2])}</div>`;
+  if (q[3]) h += `<pre>${snippetHTML(q[3])}</pre>`;
+  h += '</div>';
+  S.choices.forEach((c, i) => {
+    h += `<button class="choice" id="ch${i}" onclick="quizPick(${i})">${esc(c)}</button>`;
+  });
+  app.innerHTML = h;
+  window.scrollTo(0, 0);
+}
+function quizPick(i) {
+  if (S.answered) return;
+  S.answered = true;
+  const m = MODULES[S.mod];
+  const q = m.qs[S.order[S.pos]];
+  const correct = norm(S.choices[i]) === norm(q[5]);
+  if (correct) S.right++;
+  S.choices.forEach((c, j) => {
+    const el = document.getElementById('ch' + j);
+    if (norm(c) === norm(q[5])) el.classList.add('correct');
+    else if (j === i) el.classList.add('wrong');
+  });
+  setTimeout(() => { S.pos++; S.answered = false; quizCard(); }, correct ? 650 : 1600);
+}
+
+// ---- TEST: typed answers, all questions, retake misses ----
+function startTest(mod, onlyIdxs) {
+  const m = MODULES[mod];
+  S = { mod, mode: 'test', order: (onlyIdxs || m.qs.map((_, i) => i)).slice(), pos: 0, results: {}, isRetake: !!onlyIdxs };
+  testCard();
+}
+function testCard() {
+  const m = MODULES[S.mod];
+  if (S.pos >= S.order.length) return testDone();
+  const qi = S.order[S.pos];
+  const q = m.qs[qi];
+  let h = topbar(`${m.name} · Test`);
+  h += `<div class="progress"><div style="width:${(S.pos / S.order.length) * 100}%"></div></div>`;
+  h += `<div class="sub">${S.pos + 1} / ${S.order.length}</div>`;
+  h += `<div class="card"><div class="qnum">#${q[0]} · ${esc(q[1])}</div><div class="prompt">${esc(q[2])}</div>`;
+  if (q[3]) h += `<pre>${snippetHTML(q[3])}</pre>`;
+  h += `<input type="text" id="ans" placeholder="type your answer" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">`;
+  h += `<div id="fb"></div></div>`;
+  h += `<button class="btn-primary" id="submitBtn" onclick="testSubmit()">Check</button>`;
+  app.innerHTML = h;
+  const inp = document.getElementById('ans');
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') testSubmit(); });
+  inp.focus();
+  window.scrollTo(0, 0);
+}
+function testSubmit() {
+  const m = MODULES[S.mod];
+  const qi = S.order[S.pos];
+  const q = m.qs[qi];
+  const el = document.getElementById('ans');
+  if (S.results[qi] !== undefined && document.getElementById('submitBtn').dataset.next === '1') return;
+  const given = norm(el.value);
+  if (!given) { el.focus(); return; }
+  const ok = q[4].some(a => norm(a) === given);
+  S.results[qi] = ok;
+  const fb = document.getElementById('fb');
+  fb.innerHTML = ok
+    ? `<div class="feedback good">✓ Correct — ${esc(q[5])}</div>`
+    : `<div class="feedback bad">✗ Answer: <b>${esc(q[5])}</b></div><pre>${esc(q[6])}</pre>`;
+  el.disabled = true;
+  const btn = document.getElementById('submitBtn');
+  btn.textContent = S.pos + 1 < S.order.length ? 'Next' : 'See Score';
+  btn.dataset.next = '1';
+  btn.onclick = () => { S.pos++; testCard(); };
+  if (ok) setTimeout(() => { if (S.results[qi] && document.getElementById('submitBtn')) { S.pos++; testCard(); } }, 800);
+}
+function testDone() {
+  const m = MODULES[S.mod];
+  const all = m.qs.map((_, i) => i);
+  const missed = Object.keys(S.results).filter(k => !S.results[k]).map(Number);
+  const right = S.order.length - missed.length;
+  if (!S.isRetake) {
+    const best = store.get(S.mod + '_besttest', 0);
+    if (right > best) store.set(S.mod + '_besttest', right);
+  }
+  let h = topbar(m.name);
+  h += `<div class="score-big" style="color:${missed.length ? 'var(--accent)' : 'var(--good)'}">${right}/${S.order.length}</div>`;
+  if (missed.length === 0) {
+    h += `<div class="perfect">💯 Perfect${S.isRetake ? ' on the retake' : ''}! You know ${S.isRetake ? 'these' : 'all of ' + m.name}.</div>`;
+    if (S.isRetake) h += `<button class="btn-primary" onclick="startTest('${S.mod}')">Full Test — go for ${m.qs.length}/${m.qs.length}</button><div style="height:10px"></div>`;
+  } else {
+    h += `<div class="score-sub">missed ${missed.length}</div>`;
+    h += `<div class="card"><div class="misslist"><b>Missed:</b> ${missed.map(i => '#' + m.qs[i][0] + ' ' + esc(m.qs[i][1])).join(' · ')}</div></div>`;
+    h += `<button class="btn-primary" onclick='startTest("${S.mod}", ${JSON.stringify(missed)})'>Retake Missed (${missed.length})</button><div style="height:10px"></div>`;
+    h += `<button class="btn-ghost" onclick="startTest('${S.mod}')">Retake Full Test</button><div style="height:10px"></div>`;
+  }
+  h += `<button class="btn-ghost" onclick="home()">Home</button>`;
+  app.innerHTML = h;
+  window.scrollTo(0, 0);
+}
+
+home();
+</script>
+</body>
+</html>
