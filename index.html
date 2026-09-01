@@ -51,6 +51,11 @@
   .score-sub { text-align: center; color: var(--dim); margin-bottom: 18px; }
   .misslist { font-size: .85rem; color: var(--dim); margin: 8px 0; }
   .perfect { color: var(--good); text-align: center; font-size: 1.2rem; font-weight: 700; margin: 10px 0; }
+  .cheat-group { color: var(--accent); font-size: .95rem; font-weight: 700; margin: 22px 0 6px; position: sticky; top: 0; background: var(--bg); padding: 8px 0; }
+  .cheat-entry { background: var(--card); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+  .cheat-entry .concept { color: var(--dim); font-size: .85rem; margin: 2px 0 4px; }
+  .cheat-entry .concept b { color: var(--text); }
+  .cheat-entry pre { margin: 8px 0 0; }
 </style>
 </head>
 <body>
@@ -237,6 +242,7 @@ function home() {
     h += `<button class="mode-btn" onclick="startLearn('${key}')"><span>📖 Learn <small>flashcards — repeat till you know them all</small></span><span>›</span></button>`;
     h += `<button class="mode-btn" onclick="startQuiz('${key}')"><span>🎯 Quiz <small>multiple choice, instant feedback</small></span><span>›</span></button>`;
     h += `<button class="mode-btn" onclick="startTest('${key}')"><span>🏆 Test <small>all ${m.qs.length} — go for a perfect score</small></span><span>›</span></button>`;
+    h += `<button class="mode-btn" onclick="cheatsheet('${key}')"><span>📋 Cheatsheet <small>every syntax in one scrollable page</small></span><span>›</span></button>`;
   }
   h += '<div class="sub" style="margin-top:20px">Progress is saved on this device.</div>';
   app.innerHTML = h;
@@ -401,7 +407,46 @@ function testDone() {
   window.scrollTo(0, 0);
 }
 
-home();
+// ---- CHEATSHEET: full syntax reference, grouped + searchable ----
+const GROUPS = {
+  basic: [[1,10,"Comments & Variables"],[11,24,"Arithmetic & Operators"],[25,38,"Strings"],[39,48,"Arrays"],[49,57,"Functions & Scope"],[58,75,"Booleans & Conditionals"],[76,82,"Switch Statements"],[83,95,"Objects"],[96,104,"Loops & Recursion"],[105,113,"Random, parseInt, Ternaries"]],
+  es6: [[1,3,"let, const & Immutability"],[4,8,"Arrow Functions, Rest & Spread"],[9,14,"Destructuring"],[15,19,"Template Literals, Objects & Classes"],[20,25,"Modules: import / export"],[26,29,"Promises"]]
+};
+function cheatsheet(mod) {
+  const m = MODULES[mod];
+  try { history.replaceState(null, '', '#cheat-' + mod); } catch (e) {}
+  let h = `<div class="topbar"><button class="back" onclick="try{history.replaceState(null,'',' ')}catch(e){};home()">‹ Home</button><span class="pill">${m.name} · Cheatsheet</span></div>`;
+  h += `<input type="text" id="cheatSearch" placeholder="search (e.g. push, ===, arrow)" autocomplete="off" autocapitalize="off" spellcheck="false">`;
+  for (const [lo, hi, label] of GROUPS[mod]) {
+    h += `<div class="cheat-group" data-group>${esc(label)} <span class="pill">#${lo}–${hi}</span></div>`;
+    for (const q of m.qs.filter(q => q[0] >= lo && q[0] <= hi)) {
+      const hay = (q[0] + ' ' + q[1] + ' ' + q[2] + ' ' + q[5] + ' ' + q[6]).toLowerCase();
+      h += `<div class="cheat-entry" data-hay="${esc(hay).replace(/"/g, '&quot;')}">
+        <div class="qnum">#${q[0]}</div><div class="qtitle">${esc(q[1])}</div>
+        <div class="concept">Key syntax: <b>${esc(q[5])}</b></div>
+        <pre>${esc(q[6])}</pre></div>`;
+    }
+  }
+  app.innerHTML = h;
+  const inp = document.getElementById('cheatSearch');
+  inp.addEventListener('input', () => {
+    const t = inp.value.toLowerCase().trim();
+    document.querySelectorAll('.cheat-entry').forEach(el => {
+      el.style.display = !t || el.dataset.hay.includes(t) ? '' : 'none';
+    });
+    document.querySelectorAll('[data-group]').forEach(g => {
+      let el = g.nextElementSibling, any = false;
+      while (el && !el.hasAttribute('data-group')) { if (el.classList.contains('cheat-entry') && el.style.display !== 'none') any = true; el = el.nextElementSibling; }
+      g.style.display = any ? '' : 'none';
+    });
+  });
+  window.scrollTo(0, 0);
+}
+
+// hash routing: allow direct links to the cheatsheets
+if (location.hash === '#cheat-basic') cheatsheet('basic');
+else if (location.hash === '#cheat-es6') cheatsheet('es6');
+else home();
 </script>
 </body>
 </html>
